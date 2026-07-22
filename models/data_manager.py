@@ -9,6 +9,21 @@ from datetime import datetime
 from typing import Dict, List, Any, Optional
 from config.settings import DATA_FILE
 
+# 数式インジェクション対策：先頭が数式トリガー文字となるセル値を無害化する
+_CSV_FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_csv_cell(value: Any) -> Any:
+    """CSV/Excel出力時の数式インジェクションを防ぐためにセル値を無害化する。
+
+    先頭が =, +, -, @, タブ, CR のいずれかで始まる文字列の場合、
+    先頭にシングルクォート（'）を付与し、表計算ソフトが数式として
+    評価しないようにする。文字列以外の値はそのまま返す。
+    """
+    if isinstance(value, str) and value.startswith(_CSV_FORMULA_TRIGGERS):
+        return "'" + value
+    return value
+
 
 class DataManager:
     """データの読み込み、保存、管理を行うクラス"""
@@ -373,13 +388,13 @@ class DataManager:
             writer.writerow([
                 period_name,
                 goal_id,
-                goal['title'],
+                sanitize_csv_cell(goal['title']),
                 goal['weight'],
                 goal['deadline'],
-                goal.get('description', ''),
+                sanitize_csv_cell(goal.get('description', '')),
                 f"{total_percentage:.1f}",
                 len(items),
-                achievement_details_str,
+                sanitize_csv_cell(achievement_details_str),
                 goal.get('created_at', '')[:10]  # 日付部分のみ
             ])
         
@@ -423,12 +438,12 @@ class DataManager:
                     writer.writerow([
                         period_name,
                         goal_id,
-                        goal['title'],
+                        sanitize_csv_cell(goal['title']),
                         goal['weight'],
                         goal['deadline'],
-                        goal.get('description', ''),
+                        sanitize_csv_cell(goal.get('description', '')),
                         item['id'],
-                        item['content'],
+                        sanitize_csv_cell(item['content']),
                         f"{item['percentage']:.1f}",
                         item.get('created_at', '')[:10],
                         f"{total_percentage:.1f}"
@@ -438,10 +453,10 @@ class DataManager:
                 writer.writerow([
                     period_name,
                     goal_id,
-                    goal['title'],
+                    sanitize_csv_cell(goal['title']),
                     goal['weight'],
                     goal['deadline'],
-                    goal.get('description', ''),
+                    sanitize_csv_cell(goal.get('description', '')),
                     "",
                     "未記入",
                     "0.0",
